@@ -12,7 +12,6 @@ const demoChart = Array.of(
       { relTime: 2.0, lane: 2 }  
     )
   },
-
   // Custom dual-lane flick note spanning Lane 2 and Lane 3
   { time: 4.5, laneIdx: 2, isMultiLane: true, multiLaneCount: 2, type: "flick" },
   { time: 5.5, laneIdx: 3, type: "tap" }     
