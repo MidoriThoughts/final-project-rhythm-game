@@ -2,6 +2,8 @@ let gameState = "menu"; // menu -> select -> play
 let playfield;
 let inputManager;
 let gameTimeline = 0;
+let currentChart = []
+let combo = 0;
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
@@ -69,11 +71,12 @@ function runGameplay() {
 
   // Poll current frame inputs
   inputManager.pollInputs();
+  updateHoldNotes();
 
   // Render game elements sequentially
   playfield.drawGrid();
   playfield.drawLanesFeedback(inputManager.states);
-  playfield.drawNotes(demoChart, gameTimeline);
+  playfield.drawNotes(currentChart, gameTimeline);
   playfield.drawVideoStage("Now Playing: Demo Track", gameTimeline, songDuration);
 
   // Top-left helper text to return to Song Select
@@ -94,8 +97,9 @@ function keyPressed() {
   }
   else if (gameState === "select") {
     if (key === " " || key === "Enter") {
+      currentChart = demoChart;
       gameTimeline = 0;
-      resetChart(demoChart);
+      resetChart(currentChart);
       gameState = "play"
     } else if (key === "Escape" || key === "Backspace" || keyCode === 27) {
       gameState = "menu";
@@ -114,5 +118,118 @@ function resetChart(chart) {
     note.missed = false;
     if (note.type === "hold")
       note.isHolding = false;
+  }
+}
+
+function handleLaneHit(lane) {
+  if (gameState !== "play") {
+    return;
+  }
+
+  for (let note of currentChart) {
+    if (note.hit|| note.missed) {
+      continue;
+    }
+    let isCorrectLane = false;
+
+    if (note.type === "tap" && note.laneIdx === lane){
+      isCorrectLane = true;
+    }
+    else if (note.type === "hold" && note.path.at(0).lane === lane) {
+      isCorrectLane = true;
+    }
+    else if (note.type === "flick" && (lane === note.laneIdx || lane === note.laneIdx + 1)) {
+      isCorrectLane = true;
+    }
+
+    if (!isCorrectLane) {
+      continue;
+    }
+
+    let diff = gameTimeline - note.time;
+    let absDiff = Math.abs(diff);
+
+    if (absDiff <= 0.15) {
+      let grade = "";
+
+      if (note.type === "flick") {
+        let leftKeyDown = inputManager.states[note.laneIdx];
+        let rightKeyDown = inputManager.states[note.laneIdx + 1];
+        if (!leftKeyDown || !rightKeyDown) {
+          break;
+        }
+      }
+
+      if (absDiff <= 0.045) {
+        grade = "PERFECT";
+      }
+      else if (absDiff <= 0.1) {
+        grade = "GREAT"
+      }
+      else {
+        grade = "GOOD"
+      }
+
+      let timing = "";
+      if (grade !== "PERFECT") {
+        if (diff < 0) {
+          timing = "EARLY";
+        } else {
+          timing = "LATE";
+        }
+      }
+
+      if (note.type === "tap" || note.type === "flick") {
+        note.hit = true;
+        combo += 1;
+      }
+      else if (note.type === "hold") {
+        note.isHolding = true;
+      }
+
+      console.log(grade, timing);
+    }
+    break;
+  }
+}
+
+function updateHoldNotes() {
+  for (let note of currentChart) {
+    if (!note.isHolding) {
+      continue;
+    }
+
+    if (gameTimeline >= note.time + note.duration) {
+      note.isHolding = false;
+      note.hit = true;
+      console.log("HOLD COMPLETE")
+      combo += 1;
+      continue;
+    }
+
+    let relTime = gameTimeline - note.time;
+    let holdingCorrectLane = false;
+
+    for (let p = 0; p < note.path.length - 1; p++) {
+      let nodeA = note.path.at(p);
+      let nodeB = note.path.at(p + 1);
+
+      if (relTime >= nodeA.relTime && relTime <= nodeB.relTime) {
+        if (nodeA.lane === nodeB.lane) {
+          //Straight hold
+          holdingCorrectLane = inputManager.states[nodeA.lane];
+        } else {
+          //Curved/Swinging Note
+          holdingCorrectLane = inputManager.states[nodeA.lane] || inputManager.states[nodeB.lane];
+        }
+        break;
+      }
+    }
+    if (!holdingCorrectLane) {
+      note.isHolding = false;
+      note.missed = true;
+      combo = 0;
+      console.log("HOLD BROKEN!");
+  }
   }
 }

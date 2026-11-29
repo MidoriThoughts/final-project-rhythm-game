@@ -11,7 +11,15 @@ class InputManager {
 
     window.addEventListener("keydown", (e) => {
       if (e.code in this.laneMap) {
-        this.states[this.laneMap[e.code]] = true;
+        let lane = this.laneMap[e.code];
+
+        if (!this.states[lane]) {
+          this.states[lane] = true;
+
+          if (typeof handleLaneHit === "function") {
+            handleLaneHit(lane);
+          }
+        }
       }
     });
 
