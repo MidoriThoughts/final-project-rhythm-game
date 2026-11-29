@@ -4,6 +4,9 @@ let inputManager;
 let gameTimeline = 0;
 let currentChart = []
 let combo = 0;
+let lastGrade = "";
+let lastTiming = "";
+let feedbackTimer = 0;
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
@@ -72,12 +75,32 @@ function runGameplay() {
   // Poll current frame inputs
   inputManager.pollInputs();
   updateHoldNotes();
+  checkMissedNote();
 
   // Render game elements sequentially
   playfield.drawGrid();
   playfield.drawLanesFeedback(inputManager.states);
   playfield.drawNotes(currentChart, gameTimeline);
   playfield.drawVideoStage("Now Playing: Demo Track", gameTimeline, songDuration);
+
+  if (combo > 0) {
+    fill(255);
+    textAlign(LEFT, CENTER);
+    textSize(28);
+    text(combo + " COMBO", playfield.gridX + playfield.gridWidth + 16, playfield.judgeY - 40);
+  }
+
+  if (feedbackTimer > 0) {
+    feedbackTimer -= safeDelta;
+    fill(0, 255, 255);
+    textAlign(CENTER, CENTER);
+    textSize(22);
+    text(lastGrade, playfield.gridX + playfield.gridWidth / 2, playfield.judgeY - 70);
+
+    textSize(14);
+    fill(255, 180, 50);
+    text(lastTiming, playfield.gridX + playfield.gridWidth / 2, playfield.judgeY - 45);
+  }
 
   // Top-left helper text to return to Song Select
   fill(150);
@@ -114,10 +137,15 @@ function keyPressed() {
 
 function resetChart(chart) {
   for (let note of chart) {
+    combo = 0;
     note.hit = false;
     note.missed = false;
-    if (note.type === "hold")
+    lastGrade = "";
+    lastTiming = "";
+    feedbackTimer = 0;
+    if (note.type === "hold") {
       note.isHolding = false;
+    }
   }
 }
 
@@ -187,13 +215,17 @@ function handleLaneHit(lane) {
         note.isHolding = true;
       }
 
-      console.log(grade, timing);
+      lastGrade = grade;
+      lastTiming = timing;
+      feedbackTimer = 0.6;
     }
     break;
   }
 }
 
 function updateHoldNotes() {
+  let safeDelta = min(deltaTime, 50) / 1000;
+
   for (let note of currentChart) {
     if (!note.isHolding) {
       continue;
@@ -204,6 +236,9 @@ function updateHoldNotes() {
       note.hit = true;
       console.log("HOLD COMPLETE")
       combo += 1;
+      lastGrade = "PERFECT";
+      lastTiming = "";
+      feedbackTimer = 0.6;
       continue;
     }
 
@@ -220,16 +255,50 @@ function updateHoldNotes() {
           holdingCorrectLane = inputManager.states[nodeA.lane];
         } else {
           //Curved/Swinging Note
-          holdingCorrectLane = inputManager.states[nodeA.lane] || inputManager.states[nodeB.lane];
+          let segmentDuration = nodeB.relTime - nodeA.relTime;
+          let segmentProgress = (relTime - nodeA.relTime) / segmentDuration;
+
+          if (segmentProgress < 0.5) {
+            holdingCorrectLane = inputManager.states[nodeA.lane];
+          } else {
+            holdingCorrectLane = inputManager.states[nodeB.lane];
+          }
         }
         break;
       }
     }
-    if (!holdingCorrectLane) {
+    if (note.releaseTimer === undefined) {
+      note.releaseTimer = 0;
+    }
+
+    if (holdingCorrectLane) {
+      note.releaseTimer = 0;
+    } else {
+      note.releaseTimer += safeDelta;
+    }
+
+    if (note.releaseTimer > 0.20) {
       note.isHolding = false;
       note.missed = true;
       combo = 0;
+      lastGrade = "MISS";
+      lastTiming = "";
+      feedbackTimer = 0.6;
       console.log("HOLD BROKEN!");
+    }
   }
+}
+
+function checkMissedNote() {
+  for (let note in currentChart) {
+    if (note.hit || note.missed || (note.isHolding = true)) {
+      continue;
+    }
+
+    if (gameTimeline > note.time + 0.15) {
+      lastGrade = "MISS"
+      lastTiming = ""
+      feedbackTimer = 0.6;
+    }
   }
 }

@@ -1,3 +1,4 @@
 # Ignore large music track files
 assets/*.mp3
 assets/*.wav
+structure.txt
