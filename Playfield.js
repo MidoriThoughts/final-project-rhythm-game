@@ -115,6 +115,9 @@ class Playfield {
       let timeDelta = note.time - timeline;
       let y = this.judgeY - (timeDelta * this.scrollSpeed);
 
+      if (note.hit == true && note.type !== "hold")
+        continue;
+
       if (note.type === "tap") {
         if (y > -50 && y < height + 50) {
           noStroke();
