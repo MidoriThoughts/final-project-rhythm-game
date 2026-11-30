@@ -2,11 +2,16 @@ let gameState = "menu"; // menu -> select -> play
 let playfield;
 let inputManager;
 let gameTimeline = 0;
-let currentChart = []
 let combo = 0;
 let lastGrade = "";
 let lastTiming = "";
 let feedbackTimer = 0;
+let selectedSongIndex = 0
+let currentSong = null;
+let currentSongTitle = "";
+let currentChart = [];
+let songStarted = false
+let audioStartTime = 0;
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
@@ -22,7 +27,7 @@ function windowResized() {
 // Inside sketch.js
 
 function draw() {
-  background(20);
+  background(247, 252, 249);
 
   if(gameState === "menu") {
     drawMainMenu();
@@ -31,26 +36,35 @@ function draw() {
     drawSongSelect();
   }
   else if (gameState === "play") {
+    background(20);
     runGameplay();
   }
 }
 
 function drawMainMenu() {
-  textAlign(CENTER, CENTER);
-  fill(255);
-  textSize(42);
-  text("WEB-IDOL", width / 8, height * 0.2);
+  noStroke();
+  fill(200)
+  rect(0, 0, width / 8 + 230, height);
 
-  fill(0, 255, 255);
+  textAlign(CENTER, CENTER);
+  fill(20);
+  textSize(42);
+  text("WEB-IDOL", width / 7, height * 0.2);
+
+  fill(255, 0, 51);
   textSize(18);
-  text("Press ENTER to Go to Song Select", width / 8, height * 0.32);
+  text("Press ENTER to Go to Song Select", width / 7, height * 0.32);
 }
 
 function drawSongSelect() {
+  noStroke();
+  fill(200)
+  rect(0, 0, width / 8 + 230, height);
+  
   textAlign(CENTER, CENTER);
-  fill(255);
+  fill(20);
   textSize(32);
-  text("SELECT A TRACK", width / 8, height * 0.25);
+  text("SELECT A TRACK", width / 7, height * 0.25);
 
   // Mock Song Card
   stroke(0, 255, 255);
@@ -60,7 +74,7 @@ function drawSongSelect() {
   noStroke();
   fill(255);
   textSize(20);
-  text("Demo Track (Test Chart)", width / 8 + 20, height * 0.4 + 30);
+  text(songList[selectedSongIndex].title, width / 8 + 20, height * 0.4 + 30);
   fill(180);
   textSize(14);
   text("Press SPACE to Play | Press ESC for Menu", width / 8 + 20, height * 0.4 + 58);
@@ -69,8 +83,20 @@ function drawSongSelect() {
 function runGameplay() {
   // Clamp deltaTime so loading spikes don't fast-forward notes
   let safeDelta = min(deltaTime, 50) / 1000;
-  let songDuration = 10.0
-  gameTimeline += safeDelta;
+  let songDuration = currentSong.duration || 120.0;
+
+  if (!songStarted) {
+    gameTimeline += safeDelta;
+    if (gameTimeline >= 0) {
+      songStarted = true;
+      currentSong.currentTime = 0;
+      currentSong.play().then(() => {
+        audioStartTime = millis() / 1000;
+      });
+    }
+  } else if (currentSong.currentTime > 0) {
+    gameTimeline = (millis() / 1000) - audioStartTime;
+  }
 
   // Poll current frame inputs
   inputManager.pollInputs();
@@ -81,17 +107,21 @@ function runGameplay() {
   playfield.drawGrid();
   playfield.drawLanesFeedback(inputManager.states);
   playfield.drawNotes(currentChart, gameTimeline);
-  playfield.drawVideoStage("Now Playing: Demo Track", gameTimeline, songDuration);
+  playfield.drawVideoStage("Now Playing: " + currentSongTitle, gameTimeline, songDuration);
 
   if (combo > 0) {
+    stroke(255, 0, 51);
+    strokeWeight(5);
     fill(255);
     textAlign(LEFT, CENTER);
-    textSize(28);
-    text(combo + " COMBO", playfield.gridX + playfield.gridWidth + 16, playfield.judgeY - 40);
+    textSize(48);
+    text(combo + " COMBO", playfield.gridX + playfield.gridWidth + 120, playfield.judgeY - 500);
+    noStroke();
   }
 
   if (feedbackTimer > 0) {
     feedbackTimer -= safeDelta;
+    noStroke
     fill(0, 255, 255);
     textAlign(CENTER, CENTER);
     textSize(22);
@@ -110,6 +140,7 @@ function runGameplay() {
 
   // After song ends (update to result screen later)
   if (gameTimeline >= songDuration + 1.5) {
+    currentSong.pause();
     gameState = "select";
   }
 }
@@ -120,8 +151,15 @@ function keyPressed() {
   }
   else if (gameState === "select") {
     if (key === " " || key === "Enter") {
-      currentChart = demoChart;
-      gameTimeline = 0;
+      let chosen = songList[selectedSongIndex];
+      currentSongTitle = chosen.title;
+      currentSong = chosen.audio;
+      currentChart = chosen.chart;
+      songStarted = false;
+
+      currentSong.pause();
+      currentSong.currentTime = 0;
+      gameTimeline = -2.0;
       resetChart(currentChart);
       gameState = "play"
     } else if (key === "Escape" || key === "Backspace" || keyCode === 27) {
@@ -130,6 +168,7 @@ function keyPressed() {
   }
   else if (gameState === "play") {
     if (key === "Escape" || key === "Backspace" || keyCode === 27){
+    currentSong.pause();
     gameState = "select";
     }
   }
@@ -290,12 +329,13 @@ function updateHoldNotes() {
 }
 
 function checkMissedNote() {
-  for (let note in currentChart) {
-    if (note.hit || note.missed || (note.isHolding = true)) {
+  for (let note of currentChart) {
+    if (note.hit || note.missed || (note.isHolding)) {
       continue;
     }
 
     if (gameTimeline > note.time + 0.15) {
+      note.missed = true;
       lastGrade = "MISS"
       lastTiming = ""
       feedbackTimer = 0.6;

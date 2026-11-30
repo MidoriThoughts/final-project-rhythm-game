@@ -1,21 +1,33 @@
-const demoChart = Array.of(
-  { time: 1.5, laneIdx: 0, type: "tap", hit: false, missed: false },    
-  
-  // Swinging hold note that curves from Lane 1 to Lane 2
-  { 
-    time: 2.0, 
-    duration: 2.0, 
+const BPM = 196;
+const OFFSET = 0.15
+
+function beat(beatNumber) {
+  return OFFSET + (beatNumber * (60 / BPM));
+}
+
+const tenseiRockChart = [
+  { time: beat(0), laneIdx: 0, type: "tap", hit: false, missed: false },
+  { time: beat(1), laneIdx: 1, type: "tap", hit: false, missed: false },
+  { time: beat(2), laneIdx: 2, isMultiLane: true, multiLaneCount: 2, type: "flick", hit: false, missed: false },
+  {
+    time: beat(4),
+    duration: beat(6) - beat(4), // Holds for exactly 2 beats!
     type: "hold",
-    path: Array.of(
-      { relTime: 0.0, lane: 1 }, 
-      { relTime: 1.0, lane: 2 }, 
-      { relTime: 2.0, lane: 2 }  
-    ),
-    hit: false, 
+    path: [
+      { relTime: 0, lane: 0 },
+      { relTime: beat(1) - beat(0), lane: 2 },
+      { relTime: beat(2) - beat(0), lane: 2 }
+    ],
+    hit: false,
     isHolding: false,
     missed: false
-  },
-  // Custom dual-lane flick note spanning Lane 2 and Lane 3
-  { time: 4.5, laneIdx: 2, isMultiLane: true, multiLaneCount: 2, type: "flick", hit: false, missed: false },
-  { time: 5.5, laneIdx: 3, type: "tap", hit: false, missed: false }     
-);
+  }
+];
+
+ const songList = [
+  {
+    title: "Tensei Rock",
+    audio: new Audio("assets/songs/tensei-rock.mp3"),
+    chart: tenseiRockChart
+  }
+ ];
