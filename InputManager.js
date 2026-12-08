@@ -16,8 +16,8 @@ class InputManager {
         if (!this.states[lane]) {
           this.states[lane] = true;
 
-          if (typeof handleLaneHit === "function") {
-            handleLaneHit(lane);
+          if (gameState === "play" && engine) {
+            engine.handleLaneHit(lane, currentChart, gameTimeline, this.states);
           }
         }
       }

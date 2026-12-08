@@ -1,22 +1,21 @@
 let gameState = "menu"; // menu -> select -> play
 let playfield;
 let inputManager;
+let engine;
 let gameTimeline = 0;
-let combo = 0;
-let lastGrade = "";
-let lastTiming = "";
-let feedbackTimer = 0;
 let selectedSongIndex = 0
 let currentSong = null;
 let currentSongTitle = "";
 let currentChart = [];
 let songStarted = false
 let audioStartTime = 0;
+let highScores = JSON.parse(localStorage.getItem("webIdolHighScores")) || {};
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
   playfield = new Playfield();
   inputManager = new InputManager();
+  engine = new RhythmEngine();
 }
 
 function windowResized() {
@@ -71,13 +70,21 @@ function drawSongSelect() {
   fill(35);
   rect(width / 8 - 160, height * 0.4, 360, 80, 8);
 
+  let songTitle = songList[selectedSongIndex].title;
+
   noStroke();
   fill(255);
   textSize(20);
-  text(songList[selectedSongIndex].title, width / 8 + 20, height * 0.4 + 30);
+  text(songList[selectedSongIndex].title, width / 8 + 20, height * 0.4 + 28);
+
   fill(180);
   textSize(14);
   text("Press SPACE to Play | Press ESC for Menu", width / 8 + 20, height * 0.4 + 58);
+
+  let bestScore = highScores[songTitle] || 0;
+  fill(16, 18, 16);
+  textSize(14);
+  text("Best Score: " + nf(bestScore, 7), width / 20, height * 0.4 - 15);
 }
 
 function runGameplay() {
@@ -94,14 +101,13 @@ function runGameplay() {
         audioStartTime = millis() / 1000;
       });
     }
-  } else if (currentSong.currentTime > 0) {
+  } else if (audioStartTime > 0) {
     gameTimeline = (millis() / 1000) - audioStartTime;
   }
 
   // Poll current frame inputs
   inputManager.pollInputs();
-  updateHoldNotes();
-  checkMissedNote();
+  engine.update(currentChart, gameTimeline, inputManager.states, safeDelta);
 
   // Render game elements sequentially
   playfield.drawGrid();
@@ -109,27 +115,36 @@ function runGameplay() {
   playfield.drawNotes(currentChart, gameTimeline);
   playfield.drawVideoStage("Now Playing: " + currentSongTitle, gameTimeline, songDuration);
 
-  if (combo > 0) {
+  if (engine.combo > 0) {
     stroke(255, 0, 51);
     strokeWeight(5);
     fill(255);
     textAlign(LEFT, CENTER);
     textSize(48);
-    text(combo + " COMBO", playfield.gridX + playfield.gridWidth + 120, playfield.judgeY - 500);
+    text(engine.combo + " COMBO", playfield.gridX + playfield.gridWidth + 120, playfield.judgeY - 500);
     noStroke();
   }
 
-  if (feedbackTimer > 0) {
-    feedbackTimer -= safeDelta;
-    noStroke
+  noStroke();
+  fill(255);
+  textAlign(LEFT, TOP);
+  textSize(20);
+  text("SCORE: " + nf(engine.getFinalScore(), 7), playfield.gridX + playfield.gridWidth + 24, 24);
+
+  fill(0, 255, 255);
+  textSize(24);
+  text("RANK: " + engine.getRank(), playfield.gridX + playfield.gridWidth + 24, 52);
+
+  if (engine.feedbackTimer > 0) {
+    noStroke();
     fill(0, 255, 255);
     textAlign(CENTER, CENTER);
     textSize(22);
-    text(lastGrade, playfield.gridX + playfield.gridWidth / 2, playfield.judgeY - 70);
+    text(engine.lastGrade, playfield.gridX + playfield.gridWidth / 2, playfield.judgeY - 70);
 
     textSize(14);
     fill(255, 180, 50);
-    text(lastTiming, playfield.gridX + playfield.gridWidth / 2, playfield.judgeY - 45);
+    text(engine.lastTiming, playfield.gridX + playfield.gridWidth / 2, playfield.judgeY - 45);
   }
 
   // Top-left helper text to return to Song Select
@@ -142,203 +157,44 @@ function runGameplay() {
   if (gameTimeline >= songDuration + 1.5) {
     currentSong.pause();
     gameState = "select";
+
+    let finalScore = engine.getFinalScore();
+    let previousBest = highScores[currentSongTitle] || 0;
+
+    if (finalScore > previousBest) {
+      highScores[currentSongTitle] = score;
+      localStorage.setItem("webIdolHighScores", JSON.stringify(highScores));
+    }
   }
 }
 
 function keyPressed() {
   if (gameState === "menu" && (key === "Enter" || key === " ")) {
     gameState = "select";
-  }
+  } 
   else if (gameState === "select") {
     if (key === " " || key === "Enter") {
       let chosen = songList[selectedSongIndex];
       currentSongTitle = chosen.title;
       currentSong = chosen.audio;
       currentChart = chosen.chart;
-      songStarted = false;
 
       currentSong.pause();
       currentSong.currentTime = 0;
       gameTimeline = -2.0;
-      resetChart(currentChart);
-      gameState = "play"
+      songStarted = false;
+      audioStartTime = 0;
+      
+      engine.reset(currentChart);
+      gameState = "play";
     } else if (key === "Escape" || key === "Backspace" || keyCode === 27) {
       gameState = "menu";
     }
-  }
+  } 
   else if (gameState === "play") {
-    if (key === "Escape" || key === "Backspace" || keyCode === 27){
-    currentSong.pause();
-    gameState = "select";
-    }
-  }
-}
-
-function resetChart(chart) {
-  for (let note of chart) {
-    combo = 0;
-    note.hit = false;
-    note.missed = false;
-    lastGrade = "";
-    lastTiming = "";
-    feedbackTimer = 0;
-    if (note.type === "hold") {
-      note.isHolding = false;
-    }
-  }
-}
-
-function handleLaneHit(lane) {
-  if (gameState !== "play") {
-    return;
-  }
-
-  for (let note of currentChart) {
-    if (note.hit|| note.missed) {
-      continue;
-    }
-    let isCorrectLane = false;
-
-    if (note.type === "tap" && note.laneIdx === lane){
-      isCorrectLane = true;
-    }
-    else if (note.type === "hold" && note.path.at(0).lane === lane) {
-      isCorrectLane = true;
-    }
-    else if (note.type === "flick" && (lane === note.laneIdx || lane === note.laneIdx + 1)) {
-      isCorrectLane = true;
-    }
-
-    if (!isCorrectLane) {
-      continue;
-    }
-
-    let diff = gameTimeline - note.time;
-    let absDiff = Math.abs(diff);
-
-    if (absDiff <= 0.15) {
-      let grade = "";
-
-      if (note.type === "flick") {
-        let leftKeyDown = inputManager.states[note.laneIdx];
-        let rightKeyDown = inputManager.states[note.laneIdx + 1];
-        if (!leftKeyDown || !rightKeyDown) {
-          break;
-        }
-      }
-
-      if (absDiff <= 0.045) {
-        grade = "PERFECT";
-      }
-      else if (absDiff <= 0.1) {
-        grade = "GREAT"
-      }
-      else {
-        grade = "GOOD"
-      }
-
-      let timing = "";
-      if (grade !== "PERFECT") {
-        if (diff < 0) {
-          timing = "EARLY";
-        } else {
-          timing = "LATE";
-        }
-      }
-
-      if (note.type === "tap" || note.type === "flick") {
-        note.hit = true;
-        combo += 1;
-      }
-      else if (note.type === "hold") {
-        note.isHolding = true;
-      }
-
-      lastGrade = grade;
-      lastTiming = timing;
-      feedbackTimer = 0.6;
-    }
-    break;
-  }
-}
-
-function updateHoldNotes() {
-  let safeDelta = min(deltaTime, 50) / 1000;
-
-  for (let note of currentChart) {
-    if (!note.isHolding) {
-      continue;
-    }
-
-    if (gameTimeline >= note.time + note.duration) {
-      note.isHolding = false;
-      note.hit = true;
-      console.log("HOLD COMPLETE")
-      combo += 1;
-      lastGrade = "PERFECT";
-      lastTiming = "";
-      feedbackTimer = 0.6;
-      continue;
-    }
-
-    let relTime = gameTimeline - note.time;
-    let holdingCorrectLane = false;
-
-    for (let p = 0; p < note.path.length - 1; p++) {
-      let nodeA = note.path.at(p);
-      let nodeB = note.path.at(p + 1);
-
-      if (relTime >= nodeA.relTime && relTime <= nodeB.relTime) {
-        if (nodeA.lane === nodeB.lane) {
-          //Straight hold
-          holdingCorrectLane = inputManager.states[nodeA.lane];
-        } else {
-          //Curved/Swinging Note
-          let segmentDuration = nodeB.relTime - nodeA.relTime;
-          let segmentProgress = (relTime - nodeA.relTime) / segmentDuration;
-
-          if (segmentProgress < 0.5) {
-            holdingCorrectLane = inputManager.states[nodeA.lane];
-          } else {
-            holdingCorrectLane = inputManager.states[nodeB.lane];
-          }
-        }
-        break;
-      }
-    }
-    if (note.releaseTimer === undefined) {
-      note.releaseTimer = 0;
-    }
-
-    if (holdingCorrectLane) {
-      note.releaseTimer = 0;
-    } else {
-      note.releaseTimer += safeDelta;
-    }
-
-    if (note.releaseTimer > 0.20) {
-      note.isHolding = false;
-      note.missed = true;
-      combo = 0;
-      lastGrade = "MISS";
-      lastTiming = "";
-      feedbackTimer = 0.6;
-      console.log("HOLD BROKEN!");
-    }
-  }
-}
-
-function checkMissedNote() {
-  for (let note of currentChart) {
-    if (note.hit || note.missed || (note.isHolding)) {
-      continue;
-    }
-
-    if (gameTimeline > note.time + 0.15) {
-      note.missed = true;
-      lastGrade = "MISS"
-      lastTiming = ""
-      feedbackTimer = 0.6;
+    if (key === "Escape" || key === "Backspace" || keyCode === 27) {
+      currentSong.pause();
+      gameState = "select";
     }
   }
 }
