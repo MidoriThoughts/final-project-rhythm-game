@@ -16,8 +16,14 @@ class InputManager {
         if (!this.states[lane]) {
           this.states[lane] = true;
 
-          if (gameState === "play" && engine) {
+          if (gameState === "play") {
+            if (recordMode) {
+              let rawBeat = (gameTimeline - OFFSET) / (60 / BPM);
+              let snappedBeat = Math.round(rawBeat * 4) / 4;
+              recordedNotes.push(`tap(${snappedBeat}, ${lane}),`)
+            } else if (engine) {
             engine.handleLaneHit(lane, currentChart, gameTimeline, this.states);
+            }
           }
         }
       }

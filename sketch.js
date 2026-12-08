@@ -10,6 +10,8 @@ let currentChart = [];
 let songStarted = false
 let audioStartTime = 0;
 let highScores = JSON.parse(localStorage.getItem("webIdolHighScores")) || {};
+let recordMode = true;
+let recordedNotes = [];
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
@@ -158,6 +160,11 @@ function runGameplay() {
     currentSong.pause();
     gameState = "select";
 
+    if (recordMode) {
+      console.log(recordedNotes.join("\n"));
+      recordedNotes = [];
+    }
+
     let finalScore = engine.getFinalScore();
     let previousBest = highScores[currentSongTitle] || 0;
 
@@ -194,6 +201,10 @@ function keyPressed() {
   else if (gameState === "play") {
     if (key === "Escape" || key === "Backspace" || keyCode === 27) {
       currentSong.pause();
+      if (recordMode && recordedNotes.length > 0) {
+        console.log("--- RECORDED CHART ---\n" + recordedNotes.join("\n"));
+        recordedNotes = [];
+      }
       gameState = "select";
     }
   }
