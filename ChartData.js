@@ -18,18 +18,18 @@ const hold = (b, durBeats, points) => ({
 });
 
 const tenseiRockChart = [
-  tap(0, 0),
-  tap(1, 1),
-  tap(2, 3),
-  tap(2.25, 2),
-  tap(4, 0),
-  flick(4.25, 1),
-  tap(9.75, 0),
-  tap(11.25, 0),
-  hold(12.25, 3, [[0, 0], [1, 1], [2, 2], [3, 3]]),
-  tap(16, 2),
-  tap(17.5, 3),
-  tap(19.25, 3),
+  tap(0.75, 1),
+  tap(1.25, 2),
+  tap(1.75, 1),
+  flick(2.5, 1),
+  tap(4, 2),
+  tap(4.75, 1),
+  tap(6, 1),
+  tap(6.75, 2),
+  tap(8.25, 1),
+  hold(8.5, 1, [[0, 0], [1, 0]]),
+  hold(9.75, 1.25, [[0, 1], [1.25, 2]]),
+  tap(11, 3),
 ];
 
  const songList = [

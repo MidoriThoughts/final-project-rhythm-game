@@ -156,9 +156,21 @@ class RhythmEngine {
 
       if (note.releaseTimer > 0.20) {
         note.isHolding = false;
-        note.missed = true;
-        this.combo = 0;
-        this.lastGrade = "MISS";
+
+        if (timeline >= note.time + note.duration - 0.15) {
+          note.hit = true;
+          this.combo += 1;
+          if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+          this.score += this.baseNoteValue * 1.0;
+          this.counts.perfect += 1;
+          this.lastGrade = "PERFECT";
+        } else {
+          note.missed = true;
+          this.combo = 0;
+          this.counts.miss += 1;
+          this.lastGrade = "MISS";
+        }
+
         this.lastTiming = "";
         this.feedbackTimer = 0.6;
       }

@@ -10,11 +10,23 @@ let currentChart = [];
 let songStarted = false
 let audioStartTime = 0;
 let highScores = JSON.parse(localStorage.getItem("webIdolHighScores")) || {};
-let recordMode = true;
+let recordMode = false;
 let recordedNotes = [];
+let recordSpeed = 0.75;
 
-function setup() {
+let menuBgImg, menuSidebarImg, menuBtnImg;
+let typoRoundFont;
+
+async function setup() {
   createCanvas(windowWidth, windowHeight);
+
+  typoRoundFont = await loadFont("assets/fonts/Typo_Round_Regular_Demo.otf");
+  textFont(typoRoundFont);
+
+  menuBgImg = await loadImage("assets/ui/main-menu/main-menu-bg.png");
+  menuSidebarImg = await loadImage("assets/ui/main-menu/sidebar.png");
+  menuBtnImg = await loadImage("assets/ui/main-menu/main-menu-button.png");
+
   playfield = new Playfield();
   inputManager = new InputManager();
   engine = new RhythmEngine();
@@ -42,19 +54,61 @@ function draw() {
   }
 }
 
+function getMenuLayout() {
+  let sidebarW = width * (558 / 1920);
+  let btnW = width * (516 / 1920);
+  let btnH = height * (128 / 1080);
+  let gap = height * (42 / 1080);
+  let btnX = (sidebarW - btnW) / 2;
+  let startY = height * (275 / 1080);
+
+  return { sidebarW, btnW, btnH, gap, btnX, startY };
+}
+
 function drawMainMenu() {
-  noStroke();
-  fill(200)
-  rect(0, 0, width / 8 + 230, height);
+  let ui = getMenuLayout();
 
+  image(menuBgImg, 0, 0, width, height);
+  image(menuSidebarImg, 0, 0, ui.sidebarW, height);
+
+  let btnLabels = ["play", "settings", "credits", "locked"];
+  imageMode(CORNER);
   textAlign(CENTER, CENTER);
-  fill(20);
-  textSize(42);
-  text("WEB-IDOL", width / 7, height * 0.2);
+  textSize(ui.btnH * 0.34);
 
-  fill(255, 0, 51);
-  textSize(18);
-  text("Press ENTER to Go to Song Select", width / 7, height * 0.32);
+  for (let i = 0; i < btnLabels.length; i++) {
+    let btnY = ui.startY + i * (ui.btnH + ui.gap);
+    let isHovered = (mouseX >= ui.btnX && mouseX <= ui.btnX + ui.btnW && mouseY >= btnY && mouseY <= btnY + ui.btnH);
+    let isLocked = (btnLabels[i] === "locked");
+
+    let drawX = (!isLocked && isHovered) ? ui.btnX + 8 : ui.btnX;
+
+    if (isLocked) {
+      tint(160, 180, 160);
+    } else if (isHovered) {
+      tint(230, 255, 230);
+    } else {
+      noTint();
+    }
+
+    image(menuBtnImg, drawX, btnY, ui.btnW, ui.btnH);
+    noTint();
+
+    fill(isLocked ? 100 : 75, isLocked ? 120 : 145, isLocked ? 100 : 75);
+    noStroke();
+    text(isLocked ? "🔒" : btnLabels[i], drawX + ui.btnW / 2, btnY + ui.btnH / 2);
+  }
+}
+
+function mousePressed() {
+  if (gameState === "menu") {
+    let ui = getMenuLayout();
+    let playY = ui.startY;
+
+    if (mouseX >= ui.btnX && mouseX <= ui.btnX + ui.btnW && mouseY >= playY && mouseY <= playY + ui.btnH) {
+      gameState = "select";
+    }
+  }
 }
 
 function drawSongSelect() {
@@ -99,12 +153,14 @@ function runGameplay() {
     if (gameTimeline >= 0) {
       songStarted = true;
       currentSong.currentTime = 0;
+      currentSong.playbackRate = recordMode ? recordSpeed : 1.0;
       currentSong.play().then(() => {
         audioStartTime = millis() / 1000;
       });
     }
   } else if (audioStartTime > 0) {
-    gameTimeline = (millis() / 1000) - audioStartTime;
+    let speed = recordMode ? recordSpeed : 1.0;
+    gameTimeline = ((millis() / 1000) - audioStartTime) * speed;
   }
 
   // Poll current frame inputs

@@ -112,6 +112,11 @@ class Playfield {
   drawNotes(chart, timeline) {
     for (let i = 0; i < chart.length; i++) {
       let note = chart.at(i);
+
+      if (note.hit) {
+        continue;
+      }
+
       let timeDelta = note.time - timeline;
       let y = this.judgeY - (timeDelta * this.scrollSpeed);
 
@@ -139,14 +144,20 @@ class Playfield {
           text("▲ DUAL FLICK ▲", startX + (flickWidth / 2), y);
         }
       } 
-      else if (note.type === "hold") {
+            else if (note.type === "hold") {
         let totalSteps = 50;
         let leftEdgePoints = Array.of();
         let rightEdgePoints = Array.of();
+        let startRelTime = (note.isHolding || note.missed) ? constrain(timeline - note.time, 0, note.duration) : 0;
+        let activeDuration = note.duration - startRelTime;
+
+        if (activeDuration <= 0) {
+          continue;
+        }
 
         for (let step = 0; step <= totalSteps; step++) {
           let t = step / totalSteps;
-          let currentRelTime = t * note.duration;
+          let currentRelTime = startRelTime + (t * activeDuration);
           let currentAbsTime = note.time + currentRelTime;
           let currentLane = note.path.at(0).lane;
 
@@ -172,7 +183,14 @@ class Playfield {
         }
 
         noStroke();
-        fill(0, 255, 150, 100);
+        if (note.isHolding) {
+          fill(100, 255, 190, 180);
+        } else if (note.missed) {
+          fill(120, 120, 120, 100);
+        } else {
+          fill(0, 255, 150, 100);
+        }
+
         beginShape(QUAD_STRIP);
         for (let step = 0; step <= totalSteps; step++) {
           vertex(leftEdgePoints.at(step).x, leftEdgePoints.at(step).y);
@@ -197,11 +215,13 @@ class Playfield {
         endShape();
 
         noStroke();
-        let startY = this.judgeY - ((note.time - timeline) * this.scrollSpeed);
-        if (startY > -50 && startY < height + 50) {
-          fill(0, 255, 150);
-          let startLane = note.path.at(0).lane;
-          rect(this.gridX + (startLane * this.laneWidth) + 5, startY - this.noteHeight / 2, this.laneWidth - 10, this.noteHeight, 5);
+        if (!note.isHolding && !note.missed) {
+          let startY = this.judgeY - ((note.time - timeline) * this.scrollSpeed);
+          if (startY > -50 && startY < height + 50) {
+            fill(0, 255, 150);
+            let startLane = note.path.at(0).lane;
+            rect(this.gridX + (startLane * this.laneWidth) + 5, startY - this.noteHeight / 2, this.laneWidth - 10, this.noteHeight, 5);
+          }
         }
 
         let endAbsTime = note.time + note.duration;
