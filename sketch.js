@@ -33,6 +33,12 @@ async function setup() {
   playfield = new Playfield();
   inputManager = new InputManager();
   engine = new RhythmEngine();
+
+  for (let song of songList) {
+    if (song.thumbnailPath) {
+      song.thumbnail = await loadImage(song.thumbnailPath);
+    }
+  }
 }
 
 function windowResized() {
@@ -153,13 +159,33 @@ function drawSongSelect() {
 
   background(22, 34, 42);
 
+  let activeSong = songList[selectedSongIndex];
+  if (activeSong.thumbnail) {    let viewX = ui.sidebarW;
+    let viewY = height * 0.06;
+    let viewW = width - ui.sidebarW;
+    let viewH = height * 0.832;
+
+    let scale = Math.min(viewW / activeSong.thumbnail.width, viewH / activeSong.thumbnail.height);
+    let drawW = activeSong.thumbnail.width * scale;
+    let drawH = activeSong.thumbnail.height * scale;
+
+    let drawX = viewX + (viewW - drawW) / 2;
+    let drawY = viewY + (viewH - drawH) / 2;
+
+    image(activeSong.thumbnail, drawX, drawY, drawW, drawH);
+  }
+
   noStroke();
   fill(96, 138, 72);
   rect(0, 0, ui.sidebarW, height);
 
   stroke(130, 210, 80);
-  strokeWeight(4);
+  strokeWeight(0);
   line(ui.sidebarW, 0, ui.sidebarW, height);
+
+  let borderW = 18;
+  fill(130, 210, 80); // Bright lime green outer strip
+  rect(ui.sidebarW - borderW, 0, borderW, height);
 
   drawPlayerChrome(ui.sidebarW);
 

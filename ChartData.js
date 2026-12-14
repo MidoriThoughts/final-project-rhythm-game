@@ -36,7 +36,7 @@ const tensaiRockChart = [
   {
     title: "Tensai Rock",
     audio: new Audio("assets/songs/tensei-rock.mp3"),
-    thumbnailPath: "assets/cover_imaages/Tensai_Rock.webp",
+    thumbnailPath: "assets/cover_images/Tensai_Rock.webp",
     chart: tensaiRockChart
   }
  ];
