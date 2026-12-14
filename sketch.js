@@ -10,13 +10,16 @@ let currentChart = [];
 let songStarted = false
 let audioStartTime = 0;
 let highScores = JSON.parse(localStorage.getItem("webIdolHighScores")) || {};
-let recordMode = false;
+let recordMode = false; // debug mode
 let recordedNotes = [];
-let recordSpeed = 0.75;
+let recordSpeed = 0.9;
 
 let menuBgImg, menuSidebarImg, menuBtnImg;
 let playerFrameImg, scrubberDotImg;
 let typoRoundFont;
+
+let tapSfx;
+let flickSfx;
 
 async function setup() {
   createCanvas(windowWidth, windowHeight);
@@ -33,6 +36,9 @@ async function setup() {
   playfield = new Playfield();
   inputManager = new InputManager();
   engine = new RhythmEngine();
+
+  tapSfx = new Audio("assets/sfx/tap.wav");
+  flickSfx = new Audio("assets/sfx/flick.wav");
 
   for (let song of songList) {
     if (song.thumbnailPath) {
@@ -135,7 +141,6 @@ function mousePressed() {
         }
       }
     }
-
     let diffs = ["EASY", "HARD"];
     let tabW = width * 0.13 + 22;
     let tabH = height * 0.062;
@@ -342,6 +347,14 @@ function runGameplay() {
   textSize(12);
   text("Press ESC to Return to Song Select", 16, 16);
 
+  if (recordMode) {
+    let activeSong = songList[selectedSongIndex];
+    let currBeat = ((gameTimeline - (activeSong.offset || 0.15)) / (60 / (activeSong.bpm || 196))).toFixed(2);
+    fill(255, 220, 80);
+    textSize(20);
+    text("BEAT: " + currBeat, 16, 40);
+  }
+
   if (gameTimeline >= songDuration + 1.5) {
     currentSong.pause();
     gameState = "select";
@@ -355,7 +368,7 @@ function runGameplay() {
     let previousBest = highScores[currentSongTitle] || 0;
 
     if (finalScore > previousBest) {
-      highScores[currentSongTitle] = score;
+      highScores[currentSongTitle] = finalScore;
       localStorage.setItem("webIdolHighScores", JSON.stringify(highScores));
     }
   }

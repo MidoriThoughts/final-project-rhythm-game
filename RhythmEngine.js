@@ -96,6 +96,12 @@ class RhythmEngine {
           note.isHolding = true;
         }
 
+        if (note.type === "flick") {
+          playHitSound(flickSfx, 0.7);
+        } else {
+          playHitSound (tapSfx, 0.6);
+        }
+
         this.lastGrade = grade;
         this.lastTiming = timing;
         this.feedbackTimer = 0.6;
@@ -158,6 +164,7 @@ class RhythmEngine {
         note.isHolding = false;
 
         if (timeline >= note.time + note.duration - 0.15) {
+          playHitSound(taoSfx, 0.5);
           note.hit = true;
           this.combo += 1;
           if (this.combo > this.maxCombo) this.maxCombo = this.combo;
@@ -205,4 +212,11 @@ class RhythmEngine {
     if (finalScore >= 600000) return "C";
     return "D";
   }
+}
+
+function playHitSound(soundObj, volume = 0.6) {
+  if (!soundObj) return;
+  let clone = soundObj.cloneNode();
+  clone.volume = volume;
+  clone.play().catch((err) => console.log("SFX error:", err));
 }
