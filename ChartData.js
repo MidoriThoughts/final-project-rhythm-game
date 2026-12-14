@@ -17,7 +17,7 @@ const hold = (b, durBeats, points) => ({
   missed: false
 });
 
-const tenseiRockChart = [
+const tensaiRockChart = [
   tap(0.75, 1),
   tap(1.25, 2),
   tap(1.75, 1),
@@ -34,8 +34,9 @@ const tenseiRockChart = [
 
  const songList = [
   {
-    title: "Tensei Rock",
+    title: "Tensai Rock",
     audio: new Audio("assets/songs/tensei-rock.mp3"),
-    chart: tenseiRockChart
+    thumbnailPath: "assets/cover_imaages/Tensai_Rock.webp",
+    chart: tensaiRockChart
   }
  ];

@@ -4,7 +4,6 @@ class Playfield {
   }
 
   updateDimensions() {
-    // Left-aligned 4-key highway
     this.gridWidth = min(width * 0.32, 340);
     this.laneWidth = this.gridWidth / 4;
     this.gridX = width * 0.06;
@@ -12,66 +11,42 @@ class Playfield {
     this.noteHeight = height * 0.032;
     this.scrollSpeed = height * 0.45;
 
-    // Right-side Retro Video Player Window
-    this.playerX = this.gridX + this.gridWidth + (width * 0.04);
-    this.playerY = height * 0.08;
-    this.playerW = width - this.playerX - (width * 0.06);
-    this.playerH = height * 0.84;
+    this.playerX = this.gridX + this.gridWidth + 40;
+    this.playerY = 0;
+    this.playerW = width - this.playerX;
+    this.playerH = height;
+
   }
 
-  drawVideoStage(songTitle, timeline, songDuration) {
-    stroke(120);
-    strokeWeight(2);
-    fill(30);
-    rect(this.playerX, this.playerY, this.playerW, this.playerH, 4);
+  drawVideoStage(songTitle, timeline, duration) {
+    noStroke();
+    fill(30, 35, 45);
+    rect(this.playerX, this.playerY, this.playerW, this.playerH);
 
-    let headerH = 36;
-    fill(50);
-    rect(this.playerX, this.playerY, this.playerW, headerH, 4, 4, 0, 0);
+    if (playerFrameImg) {
+      image(playerFrameImg, this.playerX, this.playerY, this.playerW, this.playerH);
+    }
+
+    let barX = this.playerX;
+    let barW = this.playerW;
+    let barH = Math.max(6, height * 0.02);
+    let barY = height * 0.87; // Tweak 0.91 slightly if needed to sit right on top of the bottom bar
 
     noStroke();
-    fill(255);
-    textAlign(LEFT, CENTER);
-    textSize(14);
-    text(songTitle, this.playerX + 12, this.playerY + headerH / 2);
+    fill(195);
+    rect(barX, barY, barW, barH);
 
-    fill(200, 60, 60);
-    rect(this.playerX + this.playerW - 28, this.playerY + 8, 20, 20, 2);
+    let progress = constrain(timeline / duration, 0, 1);
+    let fillW = barW * progress;
+    fill(230, 40, 60);
+    rect(barX, barY, fillW, barH);
 
-    let scrubH = 32;
-    let stageY = this.playerY + headerH;
-    let stageH = this.playerH - headerH - scrubH;
-    fill(18);
-    rect(this.playerX + 2, stageY, this.playerW - 4, stageH);
-
-    fill(100);
-    textAlign(CENTER, CENTER);
-    textSize(16);
-    text("[ Mascot + MV Background Stage ]", this.playerX + this.playerW / 2, stageY + stageH / 2);
-
-    let scrubY = this.playerY + this.playerH - scrubH;
-    fill(40);
-    rect(this.playerX, scrubY, this.playerW, scrubH, 0, 0, 4, 4);
-
-    let barX = this.playerX + 16;
-    let barW = this.playerW - 80;
-    let barY = scrubY + scrubH / 2;
-    stroke(90);
-    strokeWeight(4);
-    line(barX, barY, barX + barW, barY);
-
-    let progress = constrain(timeline / songDuration, 0, 1);
-    stroke(255, 50, 80);
-    line(barX, barY, barX + (barW * progress), barY);
-
-    noStroke();
-    fill(255, 50, 80);
-    circle(barX + (barW * progress), barY, 12);
-
-    fill(200);
-    textAlign(RIGHT, CENTER);
-    textSize(12);
-    text(this.formatTime(timeline), this.playerX + this.playerW - 12, barY);
+    if (scrubberDotImg) {
+      let dotSize = barH * 3.4;
+      imageMode(CENTER);
+      image(scrubberDotImg, barX + fillW, barY + barH / 2, dotSize, dotSize);
+      imageMode(CORNER);
+    }
   }
 
   formatTime(seconds) {

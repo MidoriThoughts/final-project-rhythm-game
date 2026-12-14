@@ -15,6 +15,7 @@ let recordedNotes = [];
 let recordSpeed = 0.75;
 
 let menuBgImg, menuSidebarImg, menuBtnImg;
+let playerFrameImg, scrubberDotImg;
 let typoRoundFont;
 
 async function setup() {
@@ -26,6 +27,8 @@ async function setup() {
   menuBgImg = await loadImage("assets/ui/main-menu/main-menu-bg.png");
   menuSidebarImg = await loadImage("assets/ui/main-menu/sidebar.png");
   menuBtnImg = await loadImage("assets/ui/main-menu/main-menu-button.png");
+  playerFrameImg = await loadImage("assets/ui/main-menu/VideoPlayerFrame.png");
+  scrubberDotImg = await loadImage("assets/ui/main-menu/scrubber.png");
 
   playfield = new Playfield();
   inputManager = new InputManager();
@@ -34,7 +37,9 @@ async function setup() {
 
 function windowResized() {
   resizeCanvas(windowWidth, windowHeight);
-  playfield.updateDimensions();
+  if (playfield) {
+    playfield.updateDimensions();
+  }
 }
 
 // Inside sketch.js
@@ -70,6 +75,8 @@ function drawMainMenu() {
 
   image(menuBgImg, 0, 0, width, height);
   image(menuSidebarImg, 0, 0, ui.sidebarW, height);
+  drawPlayerChrome(ui.sidebarW);
+
 
   let btnLabels = ["play", "settings", "credits", "locked"];
   imageMode(CORNER);
@@ -108,43 +115,139 @@ function mousePressed() {
     if (mouseX >= ui.btnX && mouseX <= ui.btnX + ui.btnW && mouseY >= playY && mouseY <= playY + ui.btnH) {
       gameState = "select";
     }
+  } else if (gameState === "select") {
+    let ui = getMenuLayout();
+    let listStartY = height * 0.18;
+
+    for (let i = 0; i < songList.length; i++) {
+      let btnY = listStartY + i * (ui.btnH + ui.gap);
+      if (mouseX >= ui.btnX && mouseX <= ui.btnX + ui.btnW && mouseY >= btnY && mouseY <= btnY + ui.btnH) {
+        if (selectedSongIndex === i) {
+          startSelectedSong();
+        } else {
+          selectedSongIndex = i;
+        }
+      }
+    }
+
+    let diffs = ["EASY", "HARD"];
+    let tabW = width * 0.13 + 22;
+    let tabH = height * 0.062;
+    let tabStartY = height * 0.72;
+    let tabGap = height * 0.02;
+
+    for (let d = 0; d < diffs.length; d++) {
+      let tabY = tabStartY + d * (tabH + tabGap);
+      if (mouseX >= ui.sidebarW - 6 && mouseX <= ui.sidebarW + tabW && mouseY >= tabY && mouseY <= tabY + tabH) {
+      selectedDifficulty = diffs[d];
+      }
+    }
   }
 }
 
+let selectedDifficulty = "NORMAL"; // "EASY", "NORMAL", "HARD"
+
 function drawSongSelect() {
+  let ui = getMenuLayout();
+  cursor(ARROW);
+
+  background(22, 34, 42);
+
   noStroke();
-  fill(200)
-  rect(0, 0, width / 8 + 230, height);
-  
-  textAlign(CENTER, CENTER);
-  fill(20);
-  textSize(32);
-  text("SELECT A TRACK", width / 7, height * 0.25);
+  fill(96, 138, 72);
+  rect(0, 0, ui.sidebarW, height);
 
-  // Mock Song Card
-  stroke(0, 255, 255);
-  fill(35);
-  rect(width / 8 - 160, height * 0.4, 360, 80, 8);
+  stroke(130, 210, 80);
+  strokeWeight(4);
+  line(ui.sidebarW, 0, ui.sidebarW, height);
 
-  let songTitle = songList[selectedSongIndex].title;
+  drawPlayerChrome(ui.sidebarW);
 
   noStroke();
   fill(255);
-  textSize(20);
-  text(songList[selectedSongIndex].title, width / 8 + 20, height * 0.4 + 28);
+  textAlign(CENTER, CENTER);
+  textSize(ui.btnH * 0.34);
+  text("select a track", ui.sidebarW / 2, height * 0.08);
 
-  fill(180);
+  fill(220, 245, 200);
   textSize(14);
-  text("Press SPACE to Play | Press ESC for Menu", width / 8 + 20, height * 0.4 + 58);
+  text("ESC: Menu  |  SPACE: Play", ui.sidebarW / 2, height * 0.13);
 
-  let bestScore = highScores[songTitle] || 0;
-  fill(16, 18, 16);
-  textSize(14);
-  text("Best Score: " + nf(bestScore, 7), width / 20, height * 0.4 - 15);
+  let listStartY = height * 0.18;
+  imageMode(CORNER);
+
+  for (let i = 0; i < songList.length; i++) {
+    let btnY = listStartY + i * (ui.btnH + ui.gap);
+    let isSelected = (i === selectedSongIndex);
+    let isHovered = (mouseX >= ui.btnX && mouseX <= ui.btnX + ui.btnW && mouseY >= btnY && mouseY <= btnY + ui.btnH);
+
+    if (isHovered) {
+      cursor(HAND);
+    }
+
+    let drawX = isHovered ? ui.btnX + 5 : ui.btnX;
+
+    if (isHovered) {
+      tint(235, 255, 235);
+    } else if (isSelected) {
+      tint(255, 255, 235);
+    } else {
+      tint(185, 205, 185);
+    }
+
+    image(menuBtnImg, drawX, btnY, ui.btnW, ui.btnH);
+    noTint();
+
+    let songTitle = songList[i].title;
+    let bestScore = highScores[songTitle] || 0;
+
+    fill(75, 145, 75);
+    noStroke();
+    textSize(ui.btnH * 0.30);
+    text(songTitle, drawX + ui.btnW / 2, btnY + ui.btnH * 0.38);
+
+    fill(95, 135, 95);
+    textSize(ui.btnH * 0.18);
+    text("BEST: " + nf(bestScore, 7), drawX + ui.btnW / 2, btnY + ui.btnH * 0.72);
+  }
+
+  let diffs = ["EASY", "HARD"];
+  let diffColors = [
+    color(90, 210, 120),  // Easy = Green
+    color(245, 75, 110)   // Hard = Pink/Red
+  ];
+
+  let tabW = width * 0.13;
+  let tabH = height * 0.062;
+  let tabStartY = height * 0.72; // Positioned near the bottom above the scrubber bar
+  let tabGap = height * 0.02;
+
+  for (let d = 0; d < diffs.length; d++) {
+    let tabY = tabStartY + d * (tabH + tabGap);
+    let isActive = (selectedDifficulty === diffs[d]);
+    let tabX = ui.sidebarW; // Starts flush at the green sidebar edge
+    let activeW = isActive ? tabW + 22 : tabW;
+    let isTabHovered = (mouseX >= tabX && mouseX <= tabX + activeW && mouseY >= tabY && mouseY <= tabY + tabH);
+
+    if (isTabHovered) {
+      cursor(HAND);
+    }
+
+    stroke(255);
+    strokeWeight(isActive ? 3 : 1.5);
+    fill(diffColors[d]);
+    rect(tabX, tabY, activeW, tabH, 0, 12, 12, 0);
+
+    noStroke();
+    fill(255);
+    textAlign(CENTER, CENTER);
+    textSize(tabH * 0.38);
+    text(diffs[d], tabX + activeW / 2, tabY + tabH / 2);
+  }
 }
 
+
 function runGameplay() {
-  // Clamp deltaTime so loading spikes don't fast-forward notes
   let safeDelta = min(deltaTime, 50) / 1000;
   let songDuration = currentSong.duration || 120.0;
 
@@ -163,15 +266,13 @@ function runGameplay() {
     gameTimeline = ((millis() / 1000) - audioStartTime) * speed;
   }
 
-  // Poll current frame inputs
   inputManager.pollInputs();
   engine.update(currentChart, gameTimeline, inputManager.states, safeDelta);
 
-  // Render game elements sequentially
   playfield.drawGrid();
   playfield.drawLanesFeedback(inputManager.states);
   playfield.drawNotes(currentChart, gameTimeline);
-  playfield.drawVideoStage("Now Playing: " + currentSongTitle, gameTimeline, songDuration);
+  drawPlayerChrome(playfield.gridX + playfield.gridWidth, gameTimeline, songDuration);
 
   if (engine.combo > 0) {
     stroke(255, 0, 51);
@@ -205,13 +306,11 @@ function runGameplay() {
     text(engine.lastTiming, playfield.gridX + playfield.gridWidth / 2, playfield.judgeY - 45);
   }
 
-  // Top-left helper text to return to Song Select
   fill(150);
   textAlign(LEFT, TOP);
   textSize(12);
   text("Press ESC to Return to Song Select", 16, 16);
 
-  // After song ends (update to result screen later)
   if (gameTimeline >= songDuration + 1.5) {
     currentSong.pause();
     gameState = "select";
@@ -237,19 +336,7 @@ function keyPressed() {
   } 
   else if (gameState === "select") {
     if (key === " " || key === "Enter") {
-      let chosen = songList[selectedSongIndex];
-      currentSongTitle = chosen.title;
-      currentSong = chosen.audio;
-      currentChart = chosen.chart;
-
-      currentSong.pause();
-      currentSong.currentTime = 0;
-      gameTimeline = -2.0;
-      songStarted = false;
-      audioStartTime = 0;
-      
-      engine.reset(currentChart);
-      gameState = "play";
+      startSelectedSong();
     } else if (key === "Escape" || key === "Backspace" || keyCode === 27) {
       gameState = "menu";
     }
@@ -264,4 +351,44 @@ function keyPressed() {
       gameState = "select";
     }
   }
+}
+
+function drawPlayerChrome(startX, timeline = 0, songDuration = 1) {
+  let pw = width - startX;
+
+  if (playerFrameImg) {
+    image(playerFrameImg, startX, 0, pw, height);
+  }
+
+  let barH = Math.max(6, height * 0.012);
+  let barY = height * 0.892;
+  let progress = constrain(timeline / songDuration, 0, 1);
+  let fillW = pw * progress;
+
+  noStroke();
+  fill(230, 40, 60);
+  rect(startX, barY, fillW, barH);
+
+  if (scrubberDotImg) {
+    let dotSize = barH * 3.4;
+    imageMode(CENTER);
+    image(scrubberDotImg, startX + fillW, barY + barH / 2, dotSize, dotSize);
+    imageMode(CORNER);
+  }
+}
+
+function startSelectedSong() {
+  let chosen = songList[selectedSongIndex];
+  currentSongTitle = chosen.title;
+  currentSong = chosen.audio;
+  currentChart = chosen.chart;
+
+  currentSong.pause();
+  currentSong.currentTime = 0;
+  gameTimeline = -2.0
+  songStarted = false;
+  audioStartTime = 0;
+
+  engine.reset(currentChart);
+  gameState = "play";
 }
