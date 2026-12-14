@@ -39,7 +39,18 @@ const tutorialChart = [
   tap(0.75, 1)
 ];
 
+BPM = 200;
+OFFSET = 0.15
+const amanojakuChart = [
+  tap(0.75, 1)
+];
+
  const songList = [
+  {
+    title: "Amanojaku",
+    audio: new Audio("assets/songs/amanojaku.mp3"),
+    chart: amanojakuChart
+  },
   {
     title: "Tensai Rock",
     audio: new Audio("assets/songs/tensei-rock.mp3"),
