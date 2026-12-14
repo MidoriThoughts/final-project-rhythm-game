@@ -143,6 +143,10 @@ function mousePressed() {
     let tabGap = height * 0.02;
 
     for (let d = 0; d < diffs.length; d++) {
+      if (diffs[d] === "EASY") {
+        continue;
+      }
+
       let tabY = tabStartY + d * (tabH + tabGap);
       if (mouseX >= ui.sidebarW - 6 && mouseX <= ui.sidebarW + tabW && mouseY >= tabY && mouseY <= tabY + tabH) {
       selectedDifficulty = diffs[d];
@@ -151,7 +155,7 @@ function mousePressed() {
   }
 }
 
-let selectedDifficulty = "NORMAL"; // "EASY", "NORMAL", "HARD"
+let selectedDifficulty = "HARD"; // "EASY", "HARD"
 
 function drawSongSelect() {
   let ui = getMenuLayout();
@@ -250,18 +254,19 @@ function drawSongSelect() {
 
   for (let d = 0; d < diffs.length; d++) {
     let tabY = tabStartY + d * (tabH + tabGap);
+    let isLocked = (diffs[d] === "EASY");
     let isActive = (selectedDifficulty === diffs[d]);
     let tabX = ui.sidebarW; // Starts flush at the green sidebar edge
     let activeW = isActive ? tabW + 22 : tabW;
     let isTabHovered = (mouseX >= tabX && mouseX <= tabX + activeW && mouseY >= tabY && mouseY <= tabY + tabH);
 
-    if (isTabHovered) {
+    if (isTabHovered && !isLocked) {
       cursor(HAND);
     }
 
     stroke(255);
     strokeWeight(isActive ? 3 : 1.5);
-    fill(diffColors[d]);
+    fill(isLocked ? color(130, 140, 135) : diffColors[d]);
     rect(tabX, tabY, activeW, tabH, 0, 12, 12, 0);
 
     noStroke();
