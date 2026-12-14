@@ -1,5 +1,5 @@
-const BPM = 196;
-const OFFSET = 0.15
+let BPM = 196;
+let OFFSET = 0.15
 
 function beat(beatNumber) {
   return OFFSET + (beatNumber * (60 / BPM));
@@ -32,11 +32,23 @@ const tensaiRockChart = [
   tap(11, 3),
 ];
 
+// file is read once, so this works
+BPM = 120;
+OFFSET = 0.1;
+const tutorialChart = [
+  tap(0.75, 1)
+];
+
  const songList = [
   {
     title: "Tensai Rock",
     audio: new Audio("assets/songs/tensei-rock.mp3"),
     thumbnailPath: "assets/cover_images/Tensai_Rock.webp",
     chart: tensaiRockChart
+  },
+  {
+    title: "Tutorial",
+    audio: new Audio("assets/songs/tutorial_test.mp3"),
+    chart: tutorialChart
   }
  ];
