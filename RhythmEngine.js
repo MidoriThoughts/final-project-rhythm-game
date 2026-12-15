@@ -97,9 +97,9 @@ class RhythmEngine {
         }
 
         if (note.type === "flick") {
-          playHitSound(flickSfx, 0.7);
+          playHitSound(flickSfx, sfxVolume);
         } else {
-          playHitSound (tapSfx, 0.6);
+          playHitSound (tapSfx, sfxVolume);
         }
 
         this.lastGrade = grade;
@@ -164,7 +164,7 @@ class RhythmEngine {
         note.isHolding = false;
 
         if (timeline >= note.time + note.duration - 0.15) {
-          playHitSound(taoSfx, 0.5);
+          playHitSound(tapSfx, 0.5);
           note.hit = true;
           this.combo += 1;
           if (this.combo > this.maxCombo) this.maxCombo = this.combo;

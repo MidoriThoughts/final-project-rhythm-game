@@ -56,20 +56,43 @@ class Playfield {
   }
 
   drawGrid() {
+    //Left olive-green margin
     noStroke();
-    fill(15, 15, 20, 220);
+    fill(33, 66, 31);
+    rect(0, 0, this.gridX, height);
+
+    // Main dark forest-green lanes
+    fill(12, 40, 10);
     rect(this.gridX, 0, this.gridWidth, height);
 
-    stroke(60);
+    // Subtle inner lane dividers (lanes 1, 2, 3)
+    stroke(55, 66, 53);
     strokeWeight(2);
-    for (let i = 0; i <= 4; i++) {
+    for (let i = 1; i < 4; i++) {
       let x = this.gridX + i * this.laneWidth;
       line(x, 0, x, height);
     }
 
-    stroke(0, 255, 255);
-    strokeWeight(4);
-    line(this.gridX, this.judgeY, this.gridX + this.gridWidth, this.judgeY);
+    // Bright white outer edges
+    stroke(217);
+    strokeWeight(3);
+    line(this.gridX, 0, this.gridX, height);
+    line(this.gridX + this.gridWidth, 0, this.gridX + this.gridWidth, height);
+
+    // Cyan Judgment Line
+    noStroke();
+    fill(47, 170, 219);
+    rect(this.gridX, this.judgeY - 5, this.gridWidth, 10);
+
+    // 6. D, F, J, K Key Labels 
+    let keys = ["D", "F", "J", "K"];
+    fill(200, 240, 200, 210);
+    textAlign(CENTER, CENTER);
+    textSize(24);
+    for (let i = 0; i < 4; i++) {
+      let centerX = this.gridX + (i + 0.5) * this.laneWidth;
+      text(keys[i], centerX, this.judgeY + 36);
+    }
   }
 
   drawLanesFeedback(inputStates) {
@@ -99,27 +122,22 @@ class Playfield {
         continue;
 
       if (note.type === "tap") {
-        if (y > -50 && y < height + 50) {
-          noStroke();
-          fill(255);
-          let x = this.gridX + note.laneIdx * this.laneWidth + 5;
-          rect(x, y - this.noteHeight / 2, this.laneWidth - 10, this.noteHeight, 5);
+        let x = this.gridX + (note.laneIdx * this.laneWidth) + 6;
+        let w = this.laneWidth - 12;
+        if (tapeNoteImg) {
+          image(tapeNoteImg, x, y - this.noteHeight / 2, w, this.noteHeight);
+        } else {
+          fill(110, 235, 105);
+          rect(x, y - this.noteHeight / 2, w, this.noteHeight, 6);
         }
-      } 
-      else if (note.type === "flick") {
-        if (y > -50 && y < height + 50) {
-          noStroke();
-          fill(255, 50, 150);
-          let startX = this.gridX + note.laneIdx * this.laneWidth + 5;
-          let flickWidth = (this.laneWidth * note.multiLaneCount) - 10;
-          rect(startX, y - this.noteHeight / 2, flickWidth, this.noteHeight, 5);
-          fill(255);
-          textAlign(CENTER, CENTER);
-          textSize(max(10, height * 0.018));
-          text("▲ DUAL FLICK ▲", startX + (flickWidth / 2), y);
+      } else if (note.type === "flick") {
+        let x = this.gridX + (note.laneIdx * this.laneWidth) + 6;
+        let w = (this.laneWidth * 2) - 12;
+        if (flickNoteImg) {
+          let flickH = this.noteHeight * 1.9;
+          image(flickNoteImg, x, y - flickH + (this.noteHeight / 2), w, flickH);
         }
-      } 
-            else if (note.type === "hold") {
+      } else if (note.type === "hold") {
         let totalSteps = 50;
         let leftEdgePoints = Array.of();
         let rightEdgePoints = Array.of();
@@ -206,7 +224,10 @@ class Playfield {
           let endLane = note.path.at(note.path.length - 1).lane;
           rect(this.gridX + (endLane * this.laneWidth) + 5, endY - this.noteHeight / 2, this.laneWidth - 10, this.noteHeight, 5);
         }
-      }
+      } else {
+          fill (185, 95, 245);
+          rect(x, y - this.noteHeight / 2, w, this.noteHeight, 6);
+        }
     }
   }
 }

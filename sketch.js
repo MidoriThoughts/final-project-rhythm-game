@@ -10,13 +10,22 @@ let currentChart = [];
 let songStarted = false
 let audioStartTime = 0;
 let highScores = JSON.parse(localStorage.getItem("webIdolHighScores")) || {};
+let activeModal = null;
+let musicVolume = 0.5;
+let sfxVolume = 0.5;
+let audioOffset = 0.0;
+let draggingSlider = null;
+
+
 let recordMode = false; // debug mode
 let recordedNotes = [];
-let recordSpeed = 0.9;
+let recordSpeed = 1.5;
 
 let menuBgImg, menuSidebarImg, menuBtnImg;
 let playerFrameImg, scrubberDotImg;
 let typoRoundFont;
+let tapeNoteImg, flickNoteImg;
+let settingsModalImg, creditsModalImg;
 
 let tapSfx;
 let flickSfx;
@@ -32,6 +41,10 @@ async function setup() {
   menuBtnImg = await loadImage("assets/ui/main-menu/main-menu-button.png");
   playerFrameImg = await loadImage("assets/ui/main-menu/VideoPlayerFrame.png");
   scrubberDotImg = await loadImage("assets/ui/main-menu/scrubber.png");
+  settingsModalImg = await loadImage("assets/ui/main-menu/settings/settings.png");
+  creditsModalImg = await loadImage("assets/ui/main-menu/credits/credits.png");
+  tapeNoteImg = await loadImage("assets/ui/gameplay/tap.png");
+  flickNoteImg = await loadImage("assets/ui/gameplay/flick.png");
 
   playfield = new Playfield();
   inputManager = new InputManager();
@@ -117,15 +130,55 @@ function drawMainMenu() {
     noStroke();
     text(isLocked ? "🔒" : btnLabels[i], drawX + ui.btnW / 2, btnY + ui.btnH / 2);
   }
+
+  drawActiveModal();
 }
 
 function mousePressed() {
   if (gameState === "menu") {
     let ui = getMenuLayout();
-    let playY = ui.startY;
 
-    if (mouseX >= ui.btnX && mouseX <= ui.btnX + ui.btnW && mouseY >= playY && mouseY <= playY + ui.btnH) {
-      gameState = "select";
+    // If Settings or Credits modal is open, handle sliders, Reset button, or outside-click close
+        if (activeModal) {
+      let s = getSliderMetrics();
+      // Close if clicking outside the green card OR clicking the top-right "X"
+      let inCard = (mouseX >= s.cardX && mouseX <= s.cardX + s.cardW && mouseY >= s.cardY && mouseY <= s.cardY + s.cardH);
+      let onCloseX = (mouseX >= s.cardX + s.cardW - 60 && mouseY <= s.cardY + 60);
+
+      if (!inCard || onCloseX) {
+        activeModal = null;
+        return;
+      }
+
+      if (activeModal === "settings") {
+        if (mouseX >= s.padX - 20 && mouseX <= s.padX + s.trackW + 20) {
+          if (Math.abs(mouseY - s.yMusic) < 22) draggingSlider = "music";
+          else if (Math.abs(mouseY - s.ySfx) < 22) draggingSlider = "sfx";
+          else if (Math.abs(mouseY - s.yOffset) < 22) draggingSlider = "offset";
+          updateSliderValue();
+        }
+
+        // Check Reset Settings button at the bottom of the green card
+        if (mouseY >= s.cardY + s.cardH * 0.78 && mouseY <= s.cardY + s.cardH * 0.94) {
+          musicVolume = 1.0;
+          sfxVolume = 1.0;
+          audioOffset = 0.0;
+          localStorage.removeItem("webIdolTutorialDone");
+          highScores = {};
+          localStorage.removeItem("webIdolHighScores");
+        }
+      }
+      return;
+    }
+
+    // Check all 3 Main Menu buttons: 0 = play, 1 = settings, 2 = credits
+    for (let i = 0; i < 3; i++) {
+      let btnY = ui.startY + i * (ui.btnH + ui.gap);
+      if (mouseX >= ui.btnX && mouseX <= ui.btnX + ui.btnW && mouseY >= btnY && mouseY <= btnY + ui.btnH) {
+        if (i === 0) handleMenuPlay();
+        else if (i === 1) activeModal = "settings";
+        else if (i === 2) activeModal = "credits";
+      }
     }
   } else if (gameState === "select") {
     let ui = getMenuLayout();
@@ -154,10 +207,29 @@ function mousePressed() {
 
       let tabY = tabStartY + d * (tabH + tabGap);
       if (mouseX >= ui.sidebarW - 6 && mouseX <= ui.sidebarW + tabW && mouseY >= tabY && mouseY <= tabY + tabH) {
-      selectedDifficulty = diffs[d];
+        selectedDifficulty = diffs[d];
       }
     }
   }
+}
+
+function updateSliderValue() {
+  if (!draggingSlider) return;
+  let s = getSliderMetrics();
+  let pct = constrain((mouseX - s.padX) / s.trackW, 0, 1);
+
+  if (draggingSlider === "music") musicVolume = pct;
+  else if (draggingSlider === "sfx") sfxVolume = pct;
+  else if (draggingSlider === "offset") audioOffset = Math.round(((pct * 0.40) - 0.20) * 100) / 100;
+}
+
+
+function mouseDragged() {
+  updateSliderValue();
+}
+
+function mouseReleased() {
+  draggingSlider = null;
 }
 
 let selectedDifficulty = "HARD"; // "EASY", "HARD"
@@ -299,7 +371,7 @@ function runGameplay() {
     }
   } else if (audioStartTime > 0) {
     let speed = recordMode ? recordSpeed : 1.0;
-    gameTimeline = ((millis() / 1000) - audioStartTime) * speed;
+    gameTimeline = ((millis() / 1000) - audioStartTime) + audioOffset;
   }
 
   inputManager.pollInputs();
@@ -316,7 +388,7 @@ function runGameplay() {
     fill(255);
     textAlign(LEFT, CENTER);
     textSize(48);
-    text(engine.combo + " COMBO", playfield.gridX + playfield.gridWidth + 120, playfield.judgeY - 500);
+    text(engine.combo + " COMBO", playfield.gridX + playfield.gridWidth + 50, playfield.judgeY - 565);
     noStroke();
   }
 
@@ -324,11 +396,11 @@ function runGameplay() {
   fill(255);
   textAlign(LEFT, TOP);
   textSize(20);
-  text("SCORE: " + nf(engine.getFinalScore(), 7), playfield.gridX + playfield.gridWidth + 24, 24);
+  text("SCORE: " + nf(engine.getFinalScore(), 7), playfield.gridX + playfield.gridWidth + 24, 12);
 
   fill(0, 255, 255);
   textSize(24);
-  text("RANK: " + engine.getRank(), playfield.gridX + playfield.gridWidth + 24, 52);
+  text("RANK: " + engine.getRank(), playfield.gridX + playfield.gridWidth + 24, 40);
 
   if (engine.feedbackTimer > 0) {
     noStroke();
@@ -376,7 +448,7 @@ function runGameplay() {
 
 function keyPressed() {
   if (gameState === "menu" && (key === "Enter" || key === " ")) {
-    gameState = "select";
+    handleMenuPlay();
   } 
   else if (gameState === "select") {
     if (key === " " || key === "Enter") {
@@ -425,6 +497,7 @@ function startSelectedSong() {
   let chosen = songList[selectedSongIndex];
   currentSongTitle = chosen.title;
   currentSong = chosen.audio;
+  currentSong.volume = musicVolume;
   currentChart = chosen.chart;
 
   currentSong.pause();
@@ -432,7 +505,67 @@ function startSelectedSong() {
   gameTimeline = -2.0
   songStarted = false;
   audioStartTime = 0;
+  
 
   engine.reset(currentChart);
   gameState = "play";
+}
+
+function handleMenuPlay() {
+  let hasPlayed = localStorage.getItem("webIdolTutorialDone");
+
+  if (!hasPlayed) {
+    localStorage.setItem("webIdolTutorialDone", "true");
+
+    let tutIndex = songList.findIndex((s) => s.title.toLowerCase().includes("tutorial"));
+    if (tutIndex !== -1) {
+      selectedSongIndex = tutIndex;
+      startSelectedSong();
+      return;
+    }
+  }
+
+  gameState = "select";
+}
+
+function getSliderMetrics() {
+  return {
+    cardX: width * 0.318,
+    cardY: height * 0.278,
+    cardW: width * 0.365,
+    cardH: height * 0.535,
+    padX: width * 0.369,
+    trackW: width * 0.262,
+    yMusic: height * 0.366,
+    ySfx: height * 0.457,
+    yOffset: height * 0.55
+  };
+}
+
+function drawActiveModal() {
+  if (!activeModal) return;
+
+  if (activeModal === "credits") {
+    if (creditsModalImg) image(creditsModalImg, 0, 0, width, height);
+    return;
+  }
+
+  if (activeModal === "settings") {
+    noTint();
+    if (settingsModalImg) image(settingsModalImg, 0, 0, width, height);
+
+    let s = getSliderMetrics();
+    const drawKnob = (pct, rowY) => {
+      let knobX = s.padX + s.trackW * pct;
+      if (scrubberDotImg) {
+        imageMode(CENTER);
+        image(scrubberDotImg, knobX, rowY, 28, 28);
+        imageMode(CORNER);
+      }
+    };
+
+    drawKnob(musicVolume, s.yMusic);
+    drawKnob(sfxVolume, s.ySfx);
+    drawKnob((audioOffset + 0.20) / 0.40, s.yOffset);
+  }
 }
