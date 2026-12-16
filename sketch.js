@@ -26,6 +26,7 @@ let playerFrameImg, scrubberDotImg;
 let typoRoundFont;
 let tapeNoteImg, flickNoteImg;
 let settingsModalImg, creditsModalImg;
+let menuArtImg;
 
 let tapSfx;
 let flickSfx;
@@ -45,6 +46,7 @@ async function setup() {
   creditsModalImg = await loadImage("assets/ui/main-menu/credits/credits.png");
   tapeNoteImg = await loadImage("assets/ui/gameplay/tap.png");
   flickNoteImg = await loadImage("assets/ui/gameplay/flick.png");
+  menuArtImg = await loadImage("assets/character/hero_art.png");
 
   playfield = new Playfield();
   inputManager = new InputManager();
@@ -57,7 +59,11 @@ async function setup() {
     if (song.thumbnailPath) {
       song.thumbnail = await loadImage(song.thumbnailPath);
     }
+    if (song.stageArtPath) {
+      song.stageArt = await loadImage(song.stageArtPath);
+    }
   }
+  
 }
 
 function windowResized() {
@@ -100,6 +106,23 @@ function drawMainMenu() {
 
   image(menuBgImg, 0, 0, width, height);
   image(menuSidebarImg, 0, 0, ui.sidebarW, height);
+  if (menuArtImg) {
+    let viewX = ui.sidebarW;
+    let viewY = height * 0.06;
+    let viewW = width - ui.sidebarW;
+    let viewH = height * 0.832;
+
+    let scale = Math.min(viewW / menuArtImg.width, viewH / menuArtImg.height);
+    let drawW = menuArtImg.width * scale;
+    let drawH = menuArtImg.height * scale;
+
+    let drawX = viewX + (viewW - drawW) / 2;
+    let drawY = viewY + (viewH - drawH) / 2;
+
+    imageMode(CORNER);
+    image(menuArtImg, drawX, drawY, drawW, drawH);
+  }
+
   drawPlayerChrome(ui.sidebarW);
 
 
@@ -241,19 +264,22 @@ function drawSongSelect() {
   background(22, 34, 42);
 
   let activeSong = songList[selectedSongIndex];
-  if (activeSong.thumbnail) {    let viewX = ui.sidebarW;
+  let isCleared = (highScores[activeSong.title] || 0) > 0;
+  let displayImg = (isCleared && activeSong.stageArt) ? activeSong.stageArt : activeSong.thumbnail;
+  if (displayImg) {    
+    let viewX = ui.sidebarW;
     let viewY = height * 0.06;
     let viewW = width - ui.sidebarW;
     let viewH = height * 0.832;
 
-    let scale = Math.min(viewW / activeSong.thumbnail.width, viewH / activeSong.thumbnail.height);
-    let drawW = activeSong.thumbnail.width * scale;
-    let drawH = activeSong.thumbnail.height * scale;
+    let scale = Math.min(viewW / displayImg.width, viewH / displayImg.height);
+    let drawW = displayImg.width * scale;
+    let drawH = displayImg.height * scale;
 
     let drawX = viewX + (viewW - drawW) / 2;
     let drawY = viewY + (viewH - drawH) / 2;
 
-    image(activeSong.thumbnail, drawX, drawY, drawW, drawH);
+    image(displayImg, drawX, drawY, drawW, drawH);
   }
 
   noStroke();
@@ -380,6 +406,26 @@ function runGameplay() {
   playfield.drawGrid();
   playfield.drawLanesFeedback(inputManager.states);
   playfield.drawNotes(currentChart, gameTimeline);
+
+
+  let activeArt = songList[selectedSongIndex].stageArt;
+  if (activeArt) {
+    let viewX = playfield.gridX + playfield.gridWidth;
+    let viewY = height * 0.06;
+    let viewW = width - viewX;
+    let viewH = height * 0.832;
+    
+    let scale = Math.min(viewW / activeArt.width, viewH / activeArt.height);
+    let drawW = activeArt.width * scale;
+    let drawH = activeArt.height * scale;
+
+    let drawX = viewX + (viewW - drawW) / 2;
+    let drawY = viewY + (viewH - drawH) / 2;
+
+    imageMode(CORNER);
+    image(activeArt, drawX, drawY, drawW, drawH);
+  }
+
   drawPlayerChrome(playfield.gridX + playfield.gridWidth, gameTimeline, songDuration);
 
   if (engine.combo > 0) {

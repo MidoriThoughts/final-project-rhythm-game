@@ -401,6 +401,7 @@ const amanojakuChart = [
     title: "Amanojaku",
     audio: new Audio("assets/songs/amanojaku.mp3"),
     thumbnailPath: "assets/cover_images/amanojaku.webp",
+    stageArtPath: "assets/character/amanojaku_art.png",
     chart: amanojakuChart
   },
   // {
@@ -412,6 +413,8 @@ const amanojakuChart = [
   {
     title: "Tutorial",
     audio: new Audio("assets/songs/tutorial_test.mp3"),
+    thumbnailPath: "assets/character/hero_art.png",
+    stageArtPath: "assets/character/hero_art.png",
     chart: tutorialChart
   }
  ];
